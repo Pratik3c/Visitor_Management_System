@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+
+{% block title %}QR Scanner{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-8">
+        <h2 class="text-3xl font-bold text-gray-900">Gate Scanner</h2>
+        <p class="text-gray-600 mt-2">Scan QR codes for entry and exit</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Scanner Section -->
+        <div class="bg-white rounded-xl shadow-lg p-8">
+            <h3 class="text-xl font-bold text-gray-900 mb-6 flex items-center">
+                <i class="fas fa-qrcode text-blue-600 mr-3"></i>QR Code Scanner
+            </h3>
+
+            <div class="mb-6">
+                <div id="scanner-container" class="bg-gray-900 rounded-lg overflow-hidden relative">
+                    <video id="video" class="w-full" autoplay playsinline></video>
+                    <canvas id="canvas" class="hidden"></canvas>
+                    <div id="scanner-overlay" class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <div class="border-4 border-green-500 w-64 h-64 rounded-lg"></div>
+                    </div>
+                </div>
+                <div class="mt-4 flex gap-2">
+                    <button id="start-camera" onclick="startCamera()" 
+                            class="flex-1 bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 transition-colors font-medium">
+                        <i class="fas fa-camera mr-2"></i>Start Camera
+                    </button>
+                    <button id="stop-camera" onclick="stopCamera()" 
+                            class="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 transition-colors font-medium hidden">
+                        <i class="fas fa-stop mr-2"></i>Stop Camera
+                    </button>
+                </div>
+            </div>
+
+            <div class="border-t pt-6">
+                <h4 class="font-semibold text-gray-900 mb-4">Manual QR Input (Fallback)</h4>
+                <textarea id="qr-input" rows="4" 
+                          class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono text-sm"
+                          placeholder="Paste QR code data here..."></textarea>
+                <button onclick="scanManual()" 
+                        class="w-full mt-4 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium">
+                    <i class="fas fa-search mr-2"></i>Process QR Code
+                </button>
+            </div>
+
+            <!-- Scan Result -->
+            <div id="scan-result" class="hidden mt-6"></div>
+        </div>
+
+        <!-- Currently Inside -->
+        <div class="bg-white rounded-xl shadow-lg p-8">
+            <h3 class="text-xl font-bold text-gray-900 mb-6 flex items-center justify-between">
+                <span><i class="fas fa-users text-green-600 mr-3"></i>Currently Inside</span>
+                <span class="text-3xl font-bold text-green-600">{{ active_logs|length }}</span>
+            </h3>
+
+            <div class="space-y-3 max-h-96 overflow-y-auto">
+                {% if active_logs %}
+                    {% for log in active_logs %}
+                    <div class="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                {% if log.employee %}
+                                    <p class="font-semibold text-gray-900">{{ log.employee.full_name }}</p>
+                                    <p class="text-sm text-gray-600">
+                                        <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs font-medium">Employee</span>
+                                        {{ log.employee.employee_id }}
+                                    </p>
+                                {% elif log.visit_request %}
+                                    <p class="font-semibold text-gray-900">{{ log.visit_request.visitor.full_name }}</p>
+                                    <p class="text-sm text-gray-600">
+                                        <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-medium">Visitor</span>
+                                        {{ log.visit_request.visitor.company or 'Individual' }}
+                                    </p>
+                                {% endif %}
+                            </div>
+                            <form method="POST" action="{{ url_for('guard.manual_exit', log_id=log.id) }}" class="inline">
+                                <button type="submit" 
+                                        onclick="return confirm('Log exit for this person?')"
+                                        class="text-red-600 hover:text-red-800 text-sm">
+                                    <i class="fas fa-sign-out-alt"></i>
+                                </button>
+                            </form>
+                        </div>
+                        <p class="text-xs text-gray-500">
+                            <i class="fas fa-clock mr-1"></i>Entry: {{ log.entry_time.strftime('%I:%M %p') }}
+                        </p>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-8">
+                        <i class="fas fa-inbox text-gray-400 text-4xl mb-3"></i>
+                        <p class="text-gray-600">No one currently inside</p>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="mt-6 pt-6 border-t">
+                <a href="{{ url_for('guard.view_logs') }}" 
+                   class="block w-full bg-gray-200 text-gray-700 py-3 rounded-lg hover:bg-gray-300 transition-colors text-center font-medium">
+                    <i class="fas fa-history mr-2"></i>View All Logs
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Added jsQR library for QR code detection -->
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+<script>
+let videoStream = null;
+let scanning = false;
+
+async function startCamera() {
+    try {
+        const video = document.getElementById('video');
+        const startBtn = document.getElementById('start-camera');
+        const stopBtn = document.getElementById('stop-camera');
+        
+        // Request camera access
+        videoStream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: 'environment' } 
+        });
+        
+        video.srcObject = videoStream;
+        video.play();
+        
+        startBtn.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
+        
+        scanning = true;
+        scanFromCamera();
+        
+    } catch (error) {
+        console.error('[v0] Camera access error:', error);
+        alert('Unable to access camera. Please check permissions or use manual input.');
+    }
+}
+
+function stopCamera() {
+    scanning = false;
+    
+    if (videoStream) {
+        videoStream.getTracks().forEach(track => track.stop());
+        videoStream = null;
+    }
+    
+    const video = document.getElementById('video');
+    video.srcObject = null;
+    
+    const startBtn = document.getElementById('start-camera');
+    const stopBtn = document.getElementById('stop-camera');
+    startBtn.classList.remove('hidden');
+    stopBtn.classList.add('hidden');
+}
+
+function scanFromCamera() {
+    if (!scanning) return;
+    
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const context = canvas.getContext('2d');
+    
+    if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height);
+        
+        if (code) {
+            console.log('[v0] QR Code detected:', code.data);
+            processQRCode(code.data);
+            stopCamera();
+            return;
+        }
+    }
+    
+    requestAnimationFrame(scanFromCamera);
+}
+
+function processQRCode(qrData) {
+    showResult('loading', 'Processing QR code...');
+    
+    fetch('{{ url_for("guard.scan_qr") }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ qr_data: qrData })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            if (data.action === 'entry') {
+                showEntryResult(data);
+            } else {
+                showExitResult(data);
+            }
+            setTimeout(() => location.reload(), 3000);
+        } else {
+            showResult('error', data.error || 'QR code verification failed');
+        }
+    })
+    .catch(error => {
+        console.error('[v0] QR processing error:', error);
+        showResult('error', 'Error processing QR code: ' + error.message);
+    });
+}
+
+function scanManual() {
+    const qrData = document.getElementById('qr-input').value.trim();
+    
+    if (!qrData) {
+        showResult('error', 'Please enter QR code data');
+        return;
+    }
+    
+    processQRCode(qrData);
+    document.getElementById('qr-input').value = '';
+}
+
+function showEntryResult(data) {
+    const resultDiv = document.getElementById('scan-result');
+    resultDiv.className = 'mt-6 bg-green-50 border-2 border-green-500 rounded-lg p-6';
+    
+    let html = `
+        <div class="text-center">
+            <i class="fas fa-check-circle text-green-600 text-5xl mb-4"></i>
+            <h4 class="text-2xl font-bold text-green-900 mb-2">Entry Logged</h4>
+            <p class="text-lg font-semibold text-gray-900">${data.name}</p>
+    `;
+    
+    if (data.person_type === 'employee') {
+        html += `
+            <p class="text-sm text-gray-600 mt-2">
+                <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded">Employee</span>
+                ${data.employee_id}
+            </p>
+            <p class="text-sm text-gray-600 mt-1">${data.department || ''}</p>
+        `;
+    } else {
+        html += `
+            <p class="text-sm text-gray-600 mt-2">
+                <span class="px-2 py-1 bg-green-100 text-green-800 rounded">Visitor</span>
+                ${data.company || 'Individual'}
+            </p>
+            <p class="text-sm text-gray-600 mt-1">POC: ${data.poc}</p>
+        `;
+    }
+    
+    html += `
+            <p class="text-sm text-gray-500 mt-3">
+                <i class="fas fa-clock mr-1"></i>Entry Time: ${data.entry_time}
+            </p>
+        </div>
+    `;
+    
+    resultDiv.innerHTML = html;
+    resultDiv.classList.remove('hidden');
+}
+
+function showExitResult(data) {
+    const resultDiv = document.getElementById('scan-result');
+    resultDiv.className = 'mt-6 bg-blue-50 border-2 border-blue-500 rounded-lg p-6';
+    
+    let html = `
+        <div class="text-center">
+            <i class="fas fa-sign-out-alt text-blue-600 text-5xl mb-4"></i>
+            <h4 class="text-2xl font-bold text-blue-900 mb-2">Exit Logged</h4>
+            <p class="text-lg font-semibold text-gray-900">${data.name}</p>
+    `;
+    
+    if (data.person_type === 'employee') {
+        html += `
+            <p class="text-sm text-gray-600 mt-2">
+                <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded">Employee</span>
+                ${data.employee_id}
+            </p>
+        `;
+    } else {
+        html += `
+            <p class="text-sm text-gray-600 mt-2">
+                <span class="px-2 py-1 bg-green-100 text-green-800 rounded">Visitor</span>
+                ${data.company || 'Individual'}
+            </p>
+        `;
+    }
+    
+    html += `
+            <div class="mt-4 bg-white rounded p-3">
+                <p class="text-sm text-gray-600">
+                    <i class="fas fa-sign-in-alt mr-1"></i>Entry: ${data.entry_time}
+                </p>
+                <p class="text-sm text-gray-600 mt-1">
+                    <i class="fas fa-sign-out-alt mr-1"></i>Exit: ${data.exit_time}
+                </p>
+            </div>
+        </div>
+    `;
+    
+    resultDiv.innerHTML = html;
+    resultDiv.classList.remove('hidden');
+}
+
+function showResult(type, message) {
+    const resultDiv = document.getElementById('scan-result');
+    
+    if (type === 'error') {
+        resultDiv.className = 'mt-6 bg-red-50 border-2 border-red-500 rounded-lg p-6';
+        resultDiv.innerHTML = `
+            <div class="text-center">
+                <i class="fas fa-times-circle text-red-600 text-5xl mb-4"></i>
+                <h4 class="text-xl font-bold text-red-900 mb-2">Scan Failed</h4>
+                <p class="text-gray-700">${message}</p>
+            </div>
+        `;
+    } else if (type === 'loading') {
+        resultDiv.className = 'mt-6 bg-gray-50 border-2 border-gray-300 rounded-lg p-6';
+        resultDiv.innerHTML = `
+            <div class="text-center">
+                <i class="fas fa-spinner fa-spin text-gray-600 text-5xl mb-4"></i>
+                <p class="text-gray-700">${message}</p>
+            </div>
+        `;
+    }
+    
+    resultDiv.classList.remove('hidden');
+}
+
+// Allow Enter key to submit
+document.getElementById('qr-input').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        scanManual();
+    }
+});
+</script>
+{% endblock %}

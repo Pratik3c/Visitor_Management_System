@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block title %}Admin - Pending Requests{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-8">
+        <h2 class="text-3xl font-bold text-gray-900">Visit Request Management</h2>
+        <p class="text-gray-600 mt-2">Review and approve visitor requests</p>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-yellow-600 font-medium">Pending</p>
+                    <p class="text-3xl font-bold text-yellow-900 mt-2">{{ pending|length }}</p>
+                </div>
+                <i class="fas fa-clock text-yellow-400 text-4xl"></i>
+            </div>
+        </div>
+        <div class="bg-green-50 border border-green-200 rounded-lg p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-green-600 font-medium">Approved</p>
+                    <p class="text-3xl font-bold text-green-900 mt-2">{{ approved|length }}</p>
+                </div>
+                <i class="fas fa-check-circle text-green-400 text-4xl"></i>
+            </div>
+        </div>
+        <div class="bg-red-50 border border-red-200 rounded-lg p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-red-600 font-medium">Rejected</p>
+                    <p class="text-3xl font-bold text-red-900 mt-2">{{ rejected|length }}</p>
+                </div>
+                <i class="fas fa-times-circle text-red-400 text-4xl"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+        <div class="border-b border-gray-200">
+            <nav class="flex -mb-px">
+                <button onclick="showTab('pending')" id="tab-pending" 
+                        class="tab-button active px-6 py-4 text-sm font-medium border-b-2 border-blue-600 text-blue-600">
+                    Pending ({{ pending|length }})
+                </button>
+                <button onclick="showTab('approved')" id="tab-approved" 
+                        class="tab-button px-6 py-4 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+                    Approved ({{ approved|length }})
+                </button>
+                <button onclick="showTab('rejected')" id="tab-rejected" 
+                        class="tab-button px-6 py-4 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+                    Rejected ({{ rejected|length }})
+                </button>
+            </nav>
+        </div>
+
+        <!-- Pending Requests -->
+        <div id="content-pending" class="tab-content p-6">
+            {% if pending %}
+                <div class="space-y-4">
+                    {% for req in pending %}
+                    <div class="bg-gray-50 rounded-lg p-6 border border-gray-200 hover:border-blue-300 transition-colors">
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="flex-1">
+                                <h3 class="text-lg font-semibold text-gray-900">{{ req.visitor.full_name }}</h3>
+                                <p class="text-sm text-gray-600 mt-1">{{ req.visitor.company or 'Individual' }} - {{ req.visitor.visitor_type }}</p>
+                            </div>
+                            <span class="px-3 py-1 text-xs font-medium rounded-full bg-yellow-100 text-yellow-800">
+                                Pending Review
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 text-sm">
+                            <div>
+                                <span class="text-gray-600">Visit Date:</span>
+                                <p class="font-medium text-gray-900">{{ req.visit_date.strftime('%b %d, %Y') }}</p>
+                            </div>
+                            <div>
+                                <span class="text-gray-600">Time:</span>
+                                <p class="font-medium text-gray-900">{{ req.visit_time.strftime('%I:%M %p') }}</p>
+                            </div>
+                            <div>
+                                <span class="text-gray-600">POC:</span>
+                                <p class="font-medium text-gray-900">{{ req.poc_name }}</p>
+                            </div>
+                            <div>
+                                <span class="text-gray-600">Submitted:</span>
+                                <p class="font-medium text-gray-900">{{ req.created_at.strftime('%b %d') }}</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded p-3 mb-4">
+                            <span class="text-xs text-gray-600">Purpose:</span>
+                            <p class="text-sm text-gray-900 mt-1">{{ req.purpose }}</p>
+                        </div>
+
+                        <div class="flex gap-3">
+                            <a href="{{ url_for('admin.review_request', request_id=req.id) }}" 
+                               class="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors text-center font-medium">
+                                <i class="fas fa-eye mr-2"></i>Review Details
+                            </a>
+                            <form method="POST" action="{{ url_for('admin.approve_request', request_id=req.id) }}" class="flex-1">
+                                <button type="submit" 
+                                        onclick="return confirm('Approve this visit request?')"
+                                        class="w-full bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition-colors font-medium">
+                                    <i class="fas fa-check mr-2"></i>Quick Approve
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-12">
+                    <i class="fas fa-inbox text-gray-400 text-6xl mb-4"></i>
+                    <p class="text-gray-600">No pending requests</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Approved Requests -->
+        <div id="content-approved" class="tab-content hidden p-6">
+            {% if approved %}
+                <div class="space-y-4">
+                    {% for req in approved %}
+                    <div class="bg-green-50 rounded-lg p-6 border border-green-200">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-900">{{ req.visitor.full_name }}</h3>
+                                <p class="text-sm text-gray-600 mt-1">
+                                    Visit: {{ req.visit_date.strftime('%b %d, %Y') }} at {{ req.visit_time.strftime('%I:%M %p') }}
+                                </p>
+                                <p class="text-xs text-green-700 mt-2">
+                                    Approved by {{ req.approver.username }} on {{ req.approved_at.strftime('%b %d, %Y') }}
+                                </p>
+                            </div>
+                            <span class="px-3 py-1 text-xs font-medium rounded-full bg-green-100 text-green-800">
+                                <i class="fas fa-check-circle mr-1"></i>Approved
+                            </span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-12">
+                    <p class="text-gray-600">No approved requests</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Rejected Requests -->
+        <div id="content-rejected" class="tab-content hidden p-6">
+            {% if rejected %}
+                <div class="space-y-4">
+                    {% for req in rejected %}
+                    <div class="bg-red-50 rounded-lg p-6 border border-red-200">
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-900">{{ req.visitor.full_name }}</h3>
+                                <p class="text-sm text-gray-600 mt-1">
+                                    Visit: {{ req.visit_date.strftime('%b %d, %Y') }}
+                                </p>
+                            </div>
+                            <span class="px-3 py-1 text-xs font-medium rounded-full bg-red-100 text-red-800">
+                                <i class="fas fa-times-circle mr-1"></i>Rejected
+                            </span>
+                        </div>
+                        <div class="bg-white rounded p-3">
+                            <span class="text-xs text-gray-600">Reason:</span>
+                            <p class="text-sm text-gray-900 mt-1">{{ req.rejection_reason }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-12">
+                    <p class="text-gray-600">No rejected requests</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+function showTab(tabName) {
+    // Hide all tab contents
+    document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.add('hidden');
+    });
+    
+    // Remove active class from all tabs
+    document.querySelectorAll('.tab-button').forEach(button => {
+        button.classList.remove('active', 'border-blue-600', 'text-blue-600');
+        button.classList.add('border-transparent', 'text-gray-500');
+    });
+    
+    // Show selected tab content
+    document.getElementById('content-' + tabName).classList.remove('hidden');
+    
+    // Add active class to selected tab
+    const activeTab = document.getElementById('tab-' + tabName);
+    activeTab.classList.add('active', 'border-blue-600', 'text-blue-600');
+    activeTab.classList.remove('border-transparent', 'text-gray-500');
+}
+</script>
+{% endblock %}

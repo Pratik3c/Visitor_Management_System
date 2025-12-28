@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Review Request{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-6">
+        <a href="{{ url_for('admin.pending_requests') }}" class="text-blue-600 hover:text-blue-800">
+            <i class="fas fa-arrow-left mr-2"></i>Back to Requests
+        </a>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-lg p-8">
+        <div class="flex justify-between items-start mb-8">
+            <div>
+                <h2 class="text-3xl font-bold text-gray-900">Review Visit Request</h2>
+                <p class="text-gray-600 mt-2">Request ID: #{{ request.id }}</p>
+            </div>
+            <span class="px-4 py-2 text-sm font-medium rounded-full bg-yellow-100 text-yellow-800">
+                <i class="fas fa-clock mr-1"></i>Pending Review
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <!-- Visitor Information -->
+            <div class="bg-blue-50 rounded-lg p-6">
+                <h3 class="font-semibold text-blue-900 mb-4 flex items-center">
+                    <i class="fas fa-user mr-2"></i>Visitor Information
+                </h3>
+                <div class="space-y-3 text-sm">
+                    <div>
+                        <span class="text-gray-600">Name:</span>
+                        <p class="font-medium text-gray-900">{{ request.visitor.full_name }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Company:</span>
+                        <p class="font-medium text-gray-900">{{ request.visitor.company or 'Individual' }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Type:</span>
+                        <p class="font-medium text-gray-900">{{ request.visitor.visitor_type }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Email:</span>
+                        <p class="font-medium text-gray-900">{{ request.visitor.email }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Phone:</span>
+                        <p class="font-medium text-gray-900">{{ request.visitor.phone }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visit Details -->
+            <div class="bg-green-50 rounded-lg p-6">
+                <h3 class="font-semibold text-green-900 mb-4 flex items-center">
+                    <i class="fas fa-calendar-alt mr-2"></i>Visit Details
+                </h3>
+                <div class="space-y-3 text-sm">
+                    <div>
+                        <span class="text-gray-600">Date:</span>
+                        <p class="font-medium text-gray-900">{{ request.visit_date.strftime('%B %d, %Y') }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Time:</span>
+                        <p class="font-medium text-gray-900">{{ request.visit_time.strftime('%I:%M %p') }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Vehicle Number:</span>
+                        <p class="font-medium text-gray-900">{{ request.vehicle_number or 'N/A' }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Submitted:</span>
+                        <p class="font-medium text-gray-900">{{ request.created_at.strftime('%B %d, %Y %I:%M %p') }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Purpose -->
+        <div class="bg-gray-50 rounded-lg p-6 mb-6">
+            <h3 class="font-semibold text-gray-900 mb-3">Purpose of Visit</h3>
+            <p class="text-gray-800">{{ request.purpose }}</p>
+        </div>
+
+        <!-- POC Information -->
+        <div class="bg-purple-50 rounded-lg p-6 mb-6">
+            <h3 class="font-semibold text-purple-900 mb-4">Point of Contact</h3>
+            <div class="grid grid-cols-3 gap-4 text-sm">
+                <div>
+                    <span class="text-gray-600">Name:</span>
+                    <p class="font-medium text-gray-900">{{ request.poc_name }}</p>
+                </div>
+                <div>
+                    <span class="text-gray-600">Department:</span>
+                    <p class="font-medium text-gray-900">{{ request.poc_department or 'N/A' }}</p>
+                </div>
+                <div>
+                    <span class="text-gray-600">Phone:</span>
+                    <p class="font-medium text-gray-900">{{ request.poc_phone or 'N/A' }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Documents -->
+        {% if documents %}
+        <div class="bg-orange-50 rounded-lg p-6 mb-8">
+            <h3 class="font-semibold text-orange-900 mb-4">Uploaded Documents</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for doc in documents %}
+                <div class="bg-white rounded-lg p-4 border border-orange-200">
+                    <div class="flex items-start justify-between mb-3">
+                        <div class="flex-1">
+                            <div class="flex items-center mb-2">
+                                <i class="fas fa-file-alt text-orange-600 text-2xl mr-3"></i>
+                                <div>
+                                    <p class="font-medium text-gray-900 text-sm">{{ doc.document_type.replace('_', ' ').title() }}</p>
+                                    <p class="text-xs text-gray-600 truncate">{{ doc.original_filename }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <a href="{{ url_for('admin.view_document', document_id=doc.id) }}" 
+                           target="_blank"
+                           class="flex-1 bg-blue-600 text-white py-2 px-3 rounded-lg hover:bg-blue-700 transition-colors text-center text-sm font-medium">
+                            <i class="fas fa-eye mr-1"></i>View
+                        </a>
+                        <a href="{{ url_for('admin.download_document', document_id=doc.id) }}" 
+                           class="flex-1 bg-green-600 text-white py-2 px-3 rounded-lg hover:bg-green-700 transition-colors text-center text-sm font-medium">
+                            <i class="fas fa-download mr-1"></i>Download
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Action Buttons -->
+        <div class="flex gap-4">
+            <form method="POST" action="{{ url_for('admin.approve_request', request_id=request.id) }}" class="flex-1">
+                <button type="submit" 
+                        onclick="return confirm('Approve this visit request? A QR code will be generated and sent to the visitor.')"
+                        class="w-full bg-green-600 text-white py-4 rounded-lg hover:bg-green-700 transition-colors font-medium text-lg">
+                    <i class="fas fa-check-circle mr-2"></i>Approve & Generate QR
+                </button>
+            </form>
+            <button onclick="showRejectModal()" 
+                    class="flex-1 bg-red-600 text-white py-4 rounded-lg hover:bg-red-700 transition-colors font-medium text-lg">
+                <i class="fas fa-times-circle mr-2"></i>Reject Request
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Reject Modal -->
+<div id="rejectModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-xl p-8 max-w-md w-full mx-4">
+        <h3 class="text-2xl font-bold text-gray-900 mb-4">Reject Visit Request</h3>
+        <form method="POST" action="{{ url_for('admin.reject_request', request_id=request.id) }}">
+            <div class="mb-6">
+                <label for="rejection_reason" class="block text-sm font-medium text-gray-700 mb-2">
+                    Reason for Rejection *
+                </label>
+                <textarea id="rejection_reason" name="rejection_reason" rows="4" required
+                          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500"
+                          placeholder="Provide a reason for rejection..."></textarea>
+            </div>
+            <div class="flex gap-3">
+                <button type="submit" 
+                        class="flex-1 bg-red-600 text-white py-3 rounded-lg hover:bg-red-700 transition-colors font-medium">
+                    Confirm Rejection
+                </button>
+                <button type="button" onclick="hideRejectModal()" 
+                        class="flex-1 bg-gray-200 text-gray-700 py-3 rounded-lg hover:bg-gray-300 transition-colors font-medium">
+                    Cancel
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function showRejectModal() {
+    document.getElementById('rejectModal').classList.remove('hidden');
+}
+
+function hideRejectModal() {
+    document.getElementById('rejectModal').classList.add('hidden');
+}
+</script>
+{% endblock %}

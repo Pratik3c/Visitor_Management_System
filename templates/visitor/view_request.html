@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Visit Request Details{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-6">
+        <a href="{{ url_for('visitor.my_requests') }}" class="text-blue-600 hover:text-blue-800">
+            <i class="fas fa-arrow-left mr-2"></i>Back to Requests
+        </a>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-lg p-8">
+        <div class="flex justify-between items-start mb-6">
+            <div>
+                <h2 class="text-3xl font-bold text-gray-900">Visit Request Details</h2>
+                <p class="text-gray-600 mt-2">Request ID: #{{ request.id }}</p>
+            </div>
+            <span class="px-4 py-2 text-sm font-medium rounded-full
+                        {% if request.status == 'approved' %}bg-green-100 text-green-800
+                        {% elif request.status == 'rejected' %}bg-red-100 text-red-800
+                        {% else %}bg-yellow-100 text-yellow-800{% endif %}">
+                {{ request.status.upper() }}
+            </span>
+        </div>
+
+        <div class="space-y-6">
+            <div class="bg-gray-50 rounded-lg p-4">
+                <h3 class="font-semibold text-gray-900 mb-3">Visit Information</h3>
+                <div class="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                        <span class="text-gray-600">Visitor Name:</span>
+                        <p class="font-medium text-gray-900">{{ request.visitor.full_name }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Company:</span>
+                        <p class="font-medium text-gray-900">{{ request.visitor.company or 'N/A' }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Visit Date:</span>
+                        <p class="font-medium text-gray-900">{{ request.visit_date.strftime('%B %d, %Y') }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Visit Time:</span>
+                        <p class="font-medium text-gray-900">{{ request.visit_time.strftime('%I:%M %p') }}</p>
+                    </div>
+                    <div class="col-span-2">
+                        <span class="text-gray-600">Purpose:</span>
+                        <p class="font-medium text-gray-900">{{ request.purpose }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-blue-50 rounded-lg p-4">
+                <h3 class="font-semibold text-blue-900 mb-3">Point of Contact</h3>
+                <div class="grid grid-cols-3 gap-4 text-sm">
+                    <div>
+                        <span class="text-gray-600">Name:</span>
+                        <p class="font-medium text-gray-900">{{ request.poc_name }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Department:</span>
+                        <p class="font-medium text-gray-900">{{ request.poc_department or 'N/A' }}</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-600">Phone:</span>
+                        <p class="font-medium text-gray-900">{{ request.poc_phone or 'N/A' }}</p>
+                    </div>
+                </div>
+            </div>
+
+            {% if documents %}
+            <div class="bg-purple-50 rounded-lg p-4">
+                <h3 class="font-semibold text-purple-900 mb-3">Uploaded Documents</h3>
+                <div class="grid grid-cols-2 gap-3">
+                    {% for doc in documents %}
+                    <div class="bg-white rounded-lg p-3 border border-purple-200">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-medium text-gray-900 text-sm">{{ doc.document_type.replace('_', ' ').title() }}</p>
+                                <p class="text-xs text-gray-600">{{ doc.original_filename }}</p>
+                            </div>
+                            <i class="fas fa-file-alt text-purple-600 text-xl"></i>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if request.status == 'approved' and request.dynamic_qr_code %}
+            <div class="bg-green-50 border-2 border-green-200 rounded-lg p-6 text-center">
+                <h3 class="font-semibold text-green-900 mb-4 text-xl">Your Visit QR Code</h3>
+                <p class="text-sm text-green-700 mb-6">Present this QR code at the factory gate</p>
+                
+                <div class="inline-block bg-white p-4 rounded-lg shadow-md">
+                    <img src="{{ request.dynamic_qr_code }}" alt="Visit QR Code" class="w-64 h-64">
+                </div>
+
+                <div class="mt-6 space-y-3">
+                    <p class="text-sm text-green-800">
+                        <i class="fas fa-clock mr-2"></i>
+                        Valid until: <strong>{{ request.qr_expires_at.strftime('%B %d, %Y %I:%M %p') }}</strong>
+                    </p>
+                    <button onclick="downloadQR()" 
+                            class="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors">
+                        <i class="fas fa-download mr-2"></i>Download QR Code
+                    </button>
+                </div>
+            </div>
+            {% elif request.status == 'rejected' %}
+            <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+                <h3 class="font-semibold text-red-900 mb-2">Request Rejected</h3>
+                <p class="text-sm text-red-700">{{ request.rejection_reason or 'No reason provided' }}</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+function downloadQR() {
+    const qrImage = '{{ request.dynamic_qr_code }}';
+    const link = document.createElement('a');
+    link.href = qrImage;
+    link.download = 'visit_qr_{{ request.id }}.png';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+</script>
+{% endblock %}

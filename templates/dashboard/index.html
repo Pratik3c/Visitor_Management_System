@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-8">
+        <h2 class="text-3xl font-bold text-gray-900">Dashboard</h2>
+        <p class="text-gray-600 mt-2">Welcome back, {{ current_user.username }}!</p>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+        <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-blue-100 text-sm font-medium">Total Inside</p>
+                    <p class="text-4xl font-bold mt-2" id="total-inside">{{ total_inside }}</p>
+                </div>
+                <i class="fas fa-users text-blue-200 text-4xl"></i>
+            </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-green-100 text-sm font-medium">Employees Inside</p>
+                    <p class="text-4xl font-bold mt-2" id="employees-inside">{{ employees_inside }}</p>
+                </div>
+                <i class="fas fa-user-tie text-green-200 text-4xl"></i>
+            </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-purple-100 text-sm font-medium">Visitors Inside</p>
+                    <p class="text-4xl font-bold mt-2" id="visitors-inside">{{ visitors_inside }}</p>
+                </div>
+                <i class="fas fa-user-friends text-purple-200 text-4xl"></i>
+            </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-orange-100 text-sm font-medium">Today's Entries</p>
+                    <p class="text-4xl font-bold mt-2" id="today-entries">{{ today_entries }}</p>
+                </div>
+                <i class="fas fa-sign-in-alt text-orange-200 text-4xl"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Role-specific Quick Actions -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        {% if current_user.role == 'admin' %}
+        <a href="{{ url_for('admin.pending_requests') }}" 
+           class="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow border-l-4 border-yellow-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-600 text-sm font-medium">Pending Approvals</p>
+                    <p class="text-3xl font-bold text-gray-900 mt-2">{{ pending_requests }}</p>
+                </div>
+                <i class="fas fa-clipboard-check text-yellow-500 text-3xl"></i>
+            </div>
+        </a>
+        <a href="{{ url_for('employee.list_employees') }}" 
+           class="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow border-l-4 border-blue-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-600 text-sm">Manage Employees</p>
+                </div>
+                <i class="fas fa-users-cog text-blue-500 text-3xl"></i>
+            </div>
+        </a>
+        <a href="{{ url_for('admin.statistics') }}" 
+           class="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow border-l-4 border-green-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-600 text-sm">View Statistics</p>
+                </div>
+                <i class="fas fa-chart-bar text-green-500 text-3xl"></i>
+            </div>
+        </a>
+        {% elif current_user.role == 'guard' %}
+        <a href="{{ url_for('guard.scanner') }}" 
+           class="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow border-l-4 border-blue-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-600 text-sm">QR Scanner</p>
+                </div>
+                <i class="fas fa-qrcode text-blue-500 text-3xl"></i>
+            </div>
+        </a>
+        <a href="{{ url_for('guard.view_logs') }}" 
+           class="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow border-l-4 border-green-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-600 text-sm">View Logs</p>
+                </div>
+                <i class="fas fa-history text-green-500 text-3xl"></i>
+            </div>
+        </a>
+        {% elif current_user.role == 'employee' %}
+        {% if employee_data and employee_data.static_qr_code %}
+        <a href="{{ url_for('employee.view_qr', employee_id=employee_data.id) }}" 
+           class="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow border-l-4 border-blue-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-600 text-sm">My QR Code</p>
+                </div>
+                <i class="fas fa-qrcode text-blue-500 text-3xl"></i>
+            </div>
+        </a>
+        {% endif %}
+        {% elif current_user.role == 'visitor' %}
+        <a href="{{ url_for('visitor.new_request') }}" 
+           class="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow border-l-4 border-green-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-600 text-sm">New Visit Request</p>
+                </div>
+                <i class="fas fa-plus-circle text-green-500 text-3xl"></i>
+            </div>
+        </a>
+        <a href="{{ url_for('visitor.my_requests') }}" 
+           class="bg-white rounded-xl shadow-lg p-6 hover:shadow-xl transition-shadow border-l-4 border-blue-500">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-600 text-sm">My Requests</p>
+                </div>
+                <i class="fas fa-list text-blue-500 text-3xl"></i>
+            </div>
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Currently Inside -->
+        <div class="bg-white rounded-xl shadow-lg p-6">
+            <h3 class="text-xl font-bold text-gray-900 mb-6 flex items-center">
+                <i class="fas fa-building text-blue-600 mr-3"></i>Currently Inside Factory
+            </h3>
+            
+            <div class="space-y-3 max-h-96 overflow-y-auto">
+                {% if active_logs %}
+                    {% for log in active_logs %}
+                    <div class="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                {% if log.employee %}
+                                    <p class="font-semibold text-gray-900">{{ log.employee.full_name }}</p>
+                                    <p class="text-sm text-gray-600 mt-1">
+                                        <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs font-medium">Employee</span>
+                                        {{ log.employee.employee_id }}
+                                    </p>
+                                {% elif log.visit_request %}
+                                    <p class="font-semibold text-gray-900">{{ log.visit_request.visitor.full_name }}</p>
+                                    <p class="text-sm text-gray-600 mt-1">
+                                        <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-medium">Visitor</span>
+                                        {{ log.visit_request.visitor.company or 'Individual' }}
+                                    </p>
+                                {% endif %}
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs text-gray-500">
+                                    <i class="fas fa-clock mr-1"></i>{{ log.entry_time.strftime('%I:%M %p') }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-8">
+                        <i class="fas fa-inbox text-gray-400 text-4xl mb-3"></i>
+                        <p class="text-gray-600">No one currently inside</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="bg-white rounded-xl shadow-lg p-6">
+            <h3 class="text-xl font-bold text-gray-900 mb-6 flex items-center">
+                <i class="fas fa-history text-green-600 mr-3"></i>Recent Activity
+            </h3>
+            
+            <div class="space-y-3 max-h-96 overflow-y-auto">
+                {% if recent_logs %}
+                    {% for log in recent_logs %}
+                    <div class="flex items-start gap-3 pb-3 border-b border-gray-100 last:border-0">
+                        <div class="flex-shrink-0 mt-1">
+                            {% if log.exit_time %}
+                                <i class="fas fa-sign-out-alt text-red-500"></i>
+                            {% else %}
+                                <i class="fas fa-sign-in-alt text-green-500"></i>
+                            {% endif %}
+                        </div>
+                        <div class="flex-1">
+                            {% if log.employee %}
+                                <p class="text-sm font-medium text-gray-900">{{ log.employee.full_name }}</p>
+                                <p class="text-xs text-gray-600">Employee - {{ log.employee.employee_id }}</p>
+                            {% elif log.visit_request %}
+                                <p class="text-sm font-medium text-gray-900">{{ log.visit_request.visitor.full_name }}</p>
+                                <p class="text-xs text-gray-600">Visitor - {{ log.visit_request.visitor.company or 'Individual' }}</p>
+                            {% endif %}
+                            <p class="text-xs text-gray-500 mt-1">
+                                {% if log.exit_time %}
+                                    Exited at {{ log.exit_time.strftime('%I:%M %p') }}
+                                {% else %}
+                                    Entered at {{ log.entry_time.strftime('%I:%M %p') }}
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-8">
+                        <i class="fas fa-inbox text-gray-400 text-4xl mb-3"></i>
+                        <p class="text-gray-600">No recent activity</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% if current_user.role == 'visitor' and visitor_requests %}
+    <!-- Visitor's Recent Requests -->
+    <div class="mt-8 bg-white rounded-xl shadow-lg p-6">
+        <h3 class="text-xl font-bold text-gray-900 mb-6 flex items-center">
+            <i class="fas fa-clipboard-list text-purple-600 mr-3"></i>My Recent Requests
+        </h3>
+        <div class="space-y-3">
+            {% for req in visitor_requests %}
+            <div class="bg-gray-50 rounded-lg p-4 border-l-4 
+                        {% if req.status == 'approved' %}border-green-500
+                        {% elif req.status == 'rejected' %}border-red-500
+                        {% else %}border-yellow-500{% endif %}">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="font-medium text-gray-900">{{ req.purpose[:50] }}...</p>
+                        <p class="text-sm text-gray-600 mt-1">
+                            {{ req.visit_date.strftime('%B %d, %Y') }} at {{ req.visit_time.strftime('%I:%M %p') }}
+                        </p>
+                    </div>
+                    <span class="px-3 py-1 text-xs font-medium rounded-full
+                                {% if req.status == 'approved' %}bg-green-100 text-green-800
+                                {% elif req.status == 'rejected' %}bg-red-100 text-red-800
+                                {% else %}bg-yellow-100 text-yellow-800{% endif %}">
+                        {{ req.status.upper() }}
+                    </span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+// Auto-refresh statistics every 30 seconds
+setInterval(function() {
+    fetch('{{ url_for("dashboard.api_stats") }}')
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('total-inside').textContent = data.total_inside;
+            document.getElementById('employees-inside').textContent = data.employees_inside;
+            document.getElementById('visitors-inside').textContent = data.visitors_inside;
+            document.getElementById('today-entries').textContent = data.today_entries;
+        })
+        .catch(error => console.error('Error fetching stats:', error));
+}, 30000);
+</script>
+{% endblock %}
